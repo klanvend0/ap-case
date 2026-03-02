@@ -20,7 +20,12 @@ chmod +x run.sh
 ./run.sh
 ```
 
-This starts Postgres, the backend (with auto-migration & seed), and the frontend.
+`run.sh` will:
+1. Auto-create `.env` files from `.env.example` for both backend and frontend (if they don't exist)
+2. Build and start all services via `docker compose up --build`
+3. Postgres initializes with the configured database
+4. Backend runs Prisma migrations, seeds the default admin user, then starts the Express server
+5. Frontend builds the TanStack Start app and serves it with Vite preview
 
 | Service      | URL                             |
 | ------------ | ------------------------------- |
