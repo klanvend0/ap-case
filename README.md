@@ -22,10 +22,10 @@ chmod +x run.sh
 
 This starts Postgres, the backend (with auto-migration & seed), and the frontend.
 
-| Service | URL |
-|---------|-----|
-| Frontend | http://localhost:3000 |
-| Swagger UI | http://localhost:4000/docs |
+| Service      | URL                             |
+| ------------ | ------------------------------- |
+| Frontend     | http://localhost:3000           |
+| Swagger UI   | http://localhost:4000/docs      |
 | OpenAPI JSON | http://localhost:4000/docs.json |
 
 **Default admin**: `admin@example.com` / `admin123`
@@ -51,11 +51,11 @@ npm run dev
 
 ## Frontend Pages
 
-| Path | Access | Description |
-|------|--------|-------------|
-| `/login` | Public | Login page |
+| Path         | Access        | Description                                                             |
+| ------------ | ------------- | ----------------------------------------------------------------------- |
+| `/login`     | Public        | Login page                                                              |
 | `/dashboard` | Authenticated | Consumption report with org summary cards, meter filter, readings table |
-| `/admin` | Admin only | Full CRUD for organizations, users, meters, and meter assignments |
+| `/admin`     | Admin only    | Full CRUD for organizations, users, meters, and meter assignments       |
 
 ## API Documentation
 
@@ -65,41 +65,41 @@ All endpoints return JSON. Auth endpoints require `Authorization: Bearer <token>
 
 ### Authentication
 
-| Method | Path | Auth | Description |
-|--------|------|------|-------------|
-| POST | `/auth/login` | — | Login, returns JWT token |
+| Method | Path          | Auth | Description              |
+| ------ | ------------- | ---- | ------------------------ |
+| POST   | `/auth/login` | —    | Login, returns JWT token |
 
 **Body**: `{ "email": "string", "password": "string" }`
 
 ### Organizations (Admin only)
 
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/organizations` | List all organizations |
-| POST | `/organizations` | Create organization |
-| DELETE | `/organizations/:id` | Delete organization |
+| Method | Path                 | Description            |
+| ------ | -------------------- | ---------------------- |
+| GET    | `/organizations`     | List all organizations |
+| POST   | `/organizations`     | Create organization    |
+| DELETE | `/organizations/:id` | Delete organization    |
 
 ### Users (Admin only)
 
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/users` | List all users |
-| POST | `/users` | Create user |
-| DELETE | `/users/:id` | Delete user |
+| Method | Path         | Description    |
+| ------ | ------------ | -------------- |
+| GET    | `/users`     | List all users |
+| POST   | `/users`     | Create user    |
+| DELETE | `/users/:id` | Delete user    |
 
 ### Meters
 
-| Method | Path | Auth | Description |
-|--------|------|------|-------------|
-| GET | `/meters` | Authenticated | List meters (scoped by role) |
-| POST | `/meters` | Admin | Create meter |
-| DELETE | `/meters/:id` | Admin | Delete meter |
+| Method | Path          | Auth          | Description                  |
+| ------ | ------------- | ------------- | ---------------------------- |
+| GET    | `/meters`     | Authenticated | List meters (scoped by role) |
+| POST   | `/meters`     | Admin         | Create meter                 |
+| DELETE | `/meters/:id` | Admin         | Delete meter                 |
 
 ### Meter Readings (Authenticated)
 
-| Method | Path | Description |
-|--------|------|-------------|
-| POST | `/meter-readings` | Submit a meter reading |
+| Method | Path              | Description            |
+| ------ | ----------------- | ---------------------- |
+| POST   | `/meter-readings` | Submit a meter reading |
 
 **Body**: `{ "meterId": "uuid", "timestamp": "ISO 8601", "index_kwh": number }`
 
@@ -109,9 +109,9 @@ All endpoints return JSON. Auth endpoints require `Authorization: Bearer <token>
 
 ### Report (Authenticated)
 
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/report?meterIds=id1,id2` | Consumption per meter/org (last 24h) |
+| Method | Path                       | Description                          |
+| ------ | -------------------------- | ------------------------------------ |
+| GET    | `/report?meterIds=id1,id2` | Consumption per meter/org (last 24h) |
 
 - Users see only their organization's data
 - Admins see all organizations
@@ -119,19 +119,19 @@ All endpoints return JSON. Auth endpoints require `Authorization: Bearer <token>
 
 ### Meter Assignments — Bonus (Admin only)
 
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/meter-assignments` | List all assignments |
-| POST | `/meter-assignments` | Assign meter to user |
-| DELETE | `/meter-assignments/:meterId/:userId` | Remove assignment |
+| Method | Path                                  | Description          |
+| ------ | ------------------------------------- | -------------------- |
+| GET    | `/meter-assignments`                  | List all assignments |
+| POST   | `/meter-assignments`                  | Assign meter to user |
+| DELETE | `/meter-assignments/:meterId/:userId` | Remove assignment    |
 
 When a user has meter assignments, they can only see/interact with those specific meters.
 
 ### Test Data (Admin only)
 
-| Method | Path | Description |
-|--------|------|-------------|
-| POST | `/seed-test-data` | Seed sample orgs, users, meters, and 24h of readings |
+| Method | Path              | Description                                          |
+| ------ | ----------------- | ---------------------------------------------------- |
+| POST   | `/seed-test-data` | Seed sample orgs, users, meters, and 24h of readings |
 
 ## Error Handling
 
@@ -158,11 +158,13 @@ Error codes are defined in `backend/src/errors.ts`.
 
 - UUIDs used for all primary keys
 - Passwords hashed with bcrypt (10 rounds)
+- Tanstack starter with Shadcn for components
 - JWT tokens expire after 24 hours
 - Cascade deletes: deleting an org removes its users, meters, and readings
 - The frontend is a simple SPA dashboard — no fancy design, focused on structure and clarity
-- `vite preview` is used to serve the frontend in Docker (suitable for demo; use a proper server in production)
+- `vite preview` is used to serve the frontend in Docker (suitable for demo; I would use a proper server in production)
 - Zod schemas validate all request bodies; structured error codes for every failure case
+- If no user is assigned to a meter, all users in the organization have access to that meter
 
 ## Project Structure
 
