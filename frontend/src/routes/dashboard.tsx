@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState } from 'react'
 import { createFileRoute, redirect, useNavigate, Link } from '@tanstack/react-router'
+import { useQuery } from '@tanstack/react-query'
 import { Button } from '../components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import { Badge } from '../components/ui/badge'
@@ -60,45 +61,24 @@ export const Route = createFileRoute('/dashboard')({
 function DashboardPage() {
   const navigate = useNavigate()
   const user = getStoredUser()
-  const [report, setReport] = useState<ReportData | null>(null)
   const [selectedMeters, setSelectedMeters] = useState<string[]>([])
-  const [availableMeters, setAvailableMeters] = useState<{ id: string; name: string }[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
 
-  const fetchReport = useCallback(async (meterIds?: string[]) => {
-    setLoading(true)
-    setError('')
-    try {
-      const query = meterIds?.length ? `?meterIds=${meterIds.join(',')}` : ''
-      const data = await api<ReportData>(`/report${query}`)
-      setReport(data)
+  const query = selectedMeters.length ? `?meterIds=${selectedMeters.join(',')}` : ''
+  const { data: report, isLoading, error } = useQuery<ReportData>({
+    queryKey: ['report', selectedMeters],
+    queryFn: () => api<ReportData>(`/report${query}`),
+  })
 
-      if (availableMeters.length === 0 && data.meters.length > 0) {
-        setAvailableMeters(data.meters.map((m) => ({ id: m.meterId, name: m.meterName })))
-      }
-    } catch (err: any) {
-      setError(err.message || 'Failed to load report')
-    } finally {
-      setLoading(false)
-    }
-  }, [availableMeters.length])
-
-  useEffect(() => {
-    fetchReport()
-  }, [fetchReport])
+  const availableMeters = report?.meters.map((m) => ({ id: m.meterId, name: m.meterName })) ?? []
 
   const handleMeterFilter = (meterId: string) => {
-    let next: string[]
     if (meterId === 'all') {
-      next = []
+      setSelectedMeters([])
     } else {
-      next = selectedMeters.includes(meterId)
-        ? selectedMeters.filter((id) => id !== meterId)
-        : [...selectedMeters, meterId]
+      setSelectedMeters((prev) =>
+        prev.includes(meterId) ? prev.filter((id) => id !== meterId) : [...prev, meterId]
+      )
     }
-    setSelectedMeters(next)
-    fetchReport(next.length > 0 ? next : undefined)
   }
 
   const handleLogout = () => {
@@ -128,7 +108,7 @@ function DashboardPage() {
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6">
         {error && (
-          <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</div>
+          <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{(error as Error).message}</div>
         )}
 
         {/* Organization summary */}
@@ -174,7 +154,7 @@ function DashboardPage() {
             </div>
           </CardHeader>
           <CardContent>
-            {loading ? (
+            {isLoading ? (
               <p className="py-8 text-center text-muted-foreground">Loading...</p>
             ) : !report || report.meters.length === 0 ? (
               <p className="py-8 text-center text-muted-foreground">No data available</p>
