@@ -1,0 +1,65 @@
+import 'reflect-metadata';
+import express from 'express';
+import cors from 'cors';
+import { useExpressServer } from 'routing-controllers';
+import { authorizationChecker } from './middlewares/authChecker';
+import { currentUserChecker } from './middlewares/currentUserChecker';
+import { AuthController } from './controllers/AuthController';
+import { OrganizationController } from './controllers/OrganizationController';
+import { UserController } from './controllers/UserController';
+import { MeterController } from './controllers/MeterController';
+import { MeterReadingController } from './controllers/MeterReadingController';
+import { ReportController } from './controllers/ReportController';
+import { MeterAssignmentController } from './controllers/MeterAssignmentController';
+
+const app = express();
+
+app.use(cors());
+app.use(express.json());
+
+// Bonus: rate limiting on meter-readings endpoint
+import rateLimit from 'express-rate-limit';
+const meterReadingLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 100,
+  message: { error: 'Too many requests, please try again later' },
+});
+app.use('/meter-readings', meterReadingLimiter);
+
+useExpressServer(app, {
+  controllers: [
+    AuthController,
+    OrganizationController,
+    UserController,
+    MeterController,
+    MeterReadingController,
+    ReportController,
+    MeterAssignmentController,
+  ],
+  authorizationChecker,
+  currentUserChecker,
+  defaultErrorHandler: false,
+  middlewares: [],
+});
+
+import { AppException } from './errors';
+
+// Global error handler
+app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  if (err instanceof AppException) {
+    return res.status(err.httpCode).json({ error: err.message, code: err.code });
+  }
+  const status = err.httpCode || err.status || 500;
+  const message = err.message || 'Internal Server Error';
+  res.status(status).json({ error: message });
+});
+
+const PORT = process.env.PORT || 4000;
+
+if (process.env.NODE_ENV !== 'test') {
+  app.listen(PORT, () => {
+    console.log(`Backend running on port ${PORT}`);
+  });
+}
+
+export default app;

@@ -1,0 +1,65 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+model Organization {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  users  User[]
+  meters Meter[]
+}
+
+model User {
+  id             String        @id @default(uuid())
+  email          String        @unique
+  password       String
+  role           Role          @default(USER)
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime      @default(now())
+
+  assignedMeters MeterUserAssignment[]
+}
+
+model Meter {
+  id             String       @id @default(uuid())
+  name           String
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+
+  readings      MeterReading[]
+  assignedUsers MeterUserAssignment[]
+}
+
+model MeterReading {
+  id             String   @id @default(uuid())
+  meterId        String
+  meter          Meter    @relation(fields: [meterId], references: [id], onDelete: Cascade)
+  timestamp      DateTime
+  indexKwh       Float
+  consumptionKwh Float?
+  createdAt      DateTime @default(now())
+
+  @@index([meterId, timestamp])
+}
+
+model MeterUserAssignment {
+  meterId String
+  userId  String
+  meter   Meter  @relation(fields: [meterId], references: [id], onDelete: Cascade)
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([meterId, userId])
+}
