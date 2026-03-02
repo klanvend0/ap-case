@@ -1,15 +1,19 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { useEffect } from 'react'
 import { isAuthenticated } from '../utils/auth'
 
-export const Route = createFileRoute('/')({
-  beforeLoad: () => {
-    if (typeof window !== 'undefined') {
-      if (isAuthenticated()) {
-        throw redirect({ to: '/dashboard' })
-      } else {
-        throw redirect({ to: '/login' })
-      }
+export const Route = createFileRoute('/')({ component: IndexRedirect })
+
+function IndexRedirect() {
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    if (isAuthenticated()) {
+      navigate({ to: '/dashboard' })
+    } else {
+      navigate({ to: '/login' })
     }
-  },
-  component: () => null,
-})
+  }, [navigate])
+
+  return null
+}
