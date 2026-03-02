@@ -15,7 +15,6 @@ import { MeterAssignmentController } from './controllers/MeterAssignmentControll
 const app = express();
 
 app.use(cors());
-app.use(express.json());
 
 // Bonus: rate limiting on meter-readings endpoint
 import rateLimit from 'express-rate-limit';
