@@ -1,4 +1,4 @@
-import { JsonController, Post, Delete, Body, Param, Authorized, Res } from 'routing-controllers';
+import { JsonController, Get, Post, Delete, Body, Param, Authorized, Res } from 'routing-controllers';
 import { Response } from 'express';
 import prisma from '../prisma';
 import { MeterAssignmentSchema } from '../schemas';
@@ -6,6 +6,18 @@ import { Errors, AppException } from '../errors';
 
 @JsonController('/meter-assignments')
 export class MeterAssignmentController {
+  @Get('/')
+  @Authorized('ADMIN')
+  async list(@Res() res: Response) {
+    const assignments = await prisma.meterUserAssignment.findMany({
+      include: {
+        meter: { select: { id: true, name: true, organizationId: true } },
+        user: { select: { id: true, email: true } },
+      },
+    });
+    return res.json(assignments);
+  }
+
   @Post('/')
   @Authorized('ADMIN')
   async assign(@Body() body: any, @Res() res: Response) {

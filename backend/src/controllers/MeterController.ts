@@ -1,11 +1,27 @@
-import { JsonController, Post, Delete, Body, Param, Authorized, Res } from 'routing-controllers';
+import { JsonController, Get, Post, Delete, Body, Param, Authorized, CurrentUser, Res } from 'routing-controllers';
 import { Response } from 'express';
 import prisma from '../prisma';
 import { CreateMeterSchema } from '../schemas';
 import { Errors, AppException } from '../errors';
+import { JwtPayload } from '../types/jwt';
 
 @JsonController('/meters')
 export class MeterController {
+  @Get('/')
+  @Authorized()
+  async list(@CurrentUser() user: JwtPayload, @Res() res: Response) {
+    let where: any = {};
+    if (user.role === 'USER' && user.organizationId) {
+      where.organizationId = user.organizationId;
+    }
+    const meters = await prisma.meter.findMany({
+      where,
+      include: { organization: { select: { name: true } }, assignedUsers: { include: { user: { select: { id: true, email: true } } } } },
+      orderBy: { createdAt: 'desc' },
+    });
+    return res.json(meters);
+  }
+
   @Post('/')
   @Authorized('ADMIN')
   async create(@Body() body: any, @Res() res: Response) {

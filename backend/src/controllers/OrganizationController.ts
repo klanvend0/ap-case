@@ -1,4 +1,4 @@
-import { JsonController, Post, Delete, Body, Param, Authorized, Res } from 'routing-controllers';
+import { JsonController, Get, Post, Delete, Body, Param, Authorized, Res } from 'routing-controllers';
 import { Response } from 'express';
 import prisma from '../prisma';
 import { CreateOrganizationSchema } from '../schemas';
@@ -6,6 +6,16 @@ import { Errors, AppException } from '../errors';
 
 @JsonController('/organizations')
 export class OrganizationController {
+  @Get('/')
+  @Authorized('ADMIN')
+  async list(@Res() res: Response) {
+    const orgs = await prisma.organization.findMany({
+      include: { _count: { select: { users: true, meters: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+    return res.json(orgs);
+  }
+
   @Post('/')
   @Authorized('ADMIN')
   async create(@Body() body: any, @Res() res: Response) {

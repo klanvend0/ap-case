@@ -11,6 +11,7 @@ import { MeterController } from './controllers/MeterController';
 import { MeterReadingController } from './controllers/MeterReadingController';
 import { ReportController } from './controllers/ReportController';
 import { MeterAssignmentController } from './controllers/MeterAssignmentController';
+import { SeedController } from './controllers/SeedController';
 
 const app = express();
 
@@ -34,6 +35,7 @@ useExpressServer(app, {
     MeterReadingController,
     ReportController,
     MeterAssignmentController,
+    SeedController,
   ],
   authorizationChecker,
   currentUserChecker,

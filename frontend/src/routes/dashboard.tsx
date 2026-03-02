@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, redirect, useNavigate, Link } from '@tanstack/react-router'
 import { Button } from '../components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import { Badge } from '../components/ui/badge'
@@ -112,6 +112,11 @@ function DashboardPage() {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
           <h1 className="text-lg font-semibold">Energy Monitor</h1>
           <div className="flex items-center gap-3">
+            {user?.role === 'ADMIN' && (
+              <Link to="/admin">
+                <Button variant="outline" size="sm">Admin Panel</Button>
+              </Link>
+            )}
             <Badge variant="outline">{user?.role}</Badge>
             <span className="text-sm text-muted-foreground">{user?.email}</span>
             <Button variant="ghost" size="sm" onClick={handleLogout}>

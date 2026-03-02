@@ -1,4 +1,4 @@
-import { JsonController, Post, Delete, Body, Param, Authorized, Res } from 'routing-controllers';
+import { JsonController, Get, Post, Delete, Body, Param, Authorized, Res } from 'routing-controllers';
 import { Response } from 'express';
 import bcryptjs from 'bcryptjs';
 import prisma from '../prisma';
@@ -7,6 +7,16 @@ import { Errors, AppException } from '../errors';
 
 @JsonController('/users')
 export class UserController {
+  @Get('/')
+  @Authorized('ADMIN')
+  async list(@Res() res: Response) {
+    const users = await prisma.user.findMany({
+      select: { id: true, email: true, role: true, organizationId: true, createdAt: true, organization: { select: { name: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+    return res.json(users);
+  }
+
   @Post('/')
   @Authorized('ADMIN')
   async create(@Body() body: any, @Res() res: Response) {
