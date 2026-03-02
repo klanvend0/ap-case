@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { createFileRoute, redirect, useNavigate, Link } from '@tanstack/react-router'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
@@ -40,6 +40,7 @@ function AdminPage() {
   const [tab, setTab] = useState<'orgs' | 'users' | 'meters' | 'assignments'>('orgs')
   const [seedLoading, setSeedLoading] = useState(false)
   const [seedMsg, setSeedMsg] = useState('')
+  const [refreshKey, setRefreshKey] = useState(0)
 
   const handleLogout = () => { clearAuth(); navigate({ to: '/login' }) }
 
@@ -48,6 +49,7 @@ function AdminPage() {
     try {
       const data = await api<any>('/seed-test-data', { method: 'POST' })
       setSeedMsg(data.message || 'Seeded!')
+      setRefreshKey((k) => k + 1)
     } catch (e: any) { setSeedMsg(e.message) }
     finally { setSeedLoading(false) }
   }
@@ -86,30 +88,31 @@ function AdminPage() {
           ))}
         </div>
 
-        {tab === 'orgs' && <OrganizationsTab />}
-        {tab === 'users' && <UsersTab />}
-        {tab === 'meters' && <MetersTab />}
-        {tab === 'assignments' && <AssignmentsTab />}
+        {tab === 'orgs' && <OrganizationsTab refreshKey={refreshKey} />}
+        {tab === 'users' && <UsersTab refreshKey={refreshKey} />}
+        {tab === 'meters' && <MetersTab refreshKey={refreshKey} />}
+        {tab === 'assignments' && <AssignmentsTab refreshKey={refreshKey} />}
       </main>
     </div>
   )
 }
 
 // ─── Organizations ───
-function OrganizationsTab() {
+function OrganizationsTab({ refreshKey }: { refreshKey: number }) {
   const [orgs, setOrgs] = useState<Org[]>([])
   const [name, setName] = useState('')
   const [error, setError] = useState('')
+  const [dialogOpen, setDialogOpen] = useState(false)
 
   const load = useCallback(async () => {
     try { setOrgs(await api<Org[]>('/organizations')) } catch (e: any) { setError(e.message) }
   }, [])
-  useEffect(() => { load() }, [load])
+  useEffect(() => { load() }, [load, refreshKey])
 
   const handleCreate = async () => {
     if (!name.trim()) return
     setError('')
-    try { await api('/organizations', { method: 'POST', body: { name } }); setName(''); load() }
+    try { await api('/organizations', { method: 'POST', body: { name } }); setName(''); setDialogOpen(false); load() }
     catch (e: any) { setError(e.message) }
   }
   const handleDelete = async (id: string) => {
@@ -120,14 +123,30 @@ function OrganizationsTab() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Organizations</CardTitle>
+        <div className="flex items-center justify-between">
+          <CardTitle>Organizations</CardTitle>
+          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm">+ Create</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Create Organization</DialogTitle></DialogHeader>
+              <div className="space-y-4 py-2">
+                <div className="space-y-2">
+                  <Label>Name</Label>
+                  <Input placeholder="Organization name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleCreate()} />
+                </div>
+              </div>
+              <DialogFooter>
+                <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
+                <Button onClick={handleCreate}>Create</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </div>
       </CardHeader>
       <CardContent className="space-y-4">
         {error && <div className="text-sm text-destructive">{error}</div>}
-        <div className="flex gap-2">
-          <Input placeholder="Organization name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleCreate()} />
-          <Button onClick={handleCreate}>Create</Button>
-        </div>
         <Table>
           <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Users</TableHead><TableHead>Meters</TableHead><TableHead className="w-24" /></TableRow></TableHeader>
           <TableBody>
@@ -148,11 +167,12 @@ function OrganizationsTab() {
 }
 
 // ─── Users ───
-function UsersTab() {
+function UsersTab({ refreshKey }: { refreshKey: number }) {
   const [users, setUsers] = useState<User[]>([])
   const [orgs, setOrgs] = useState<Org[]>([])
   const [error, setError] = useState('')
   const [form, setForm] = useState({ email: '', password: '', role: 'USER' as 'ADMIN' | 'USER', organizationId: '' })
+  const [dialogOpen, setDialogOpen] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -160,7 +180,7 @@ function UsersTab() {
       setUsers(u); setOrgs(o)
     } catch (e: any) { setError(e.message) }
   }, [])
-  useEffect(() => { load() }, [load])
+  useEffect(() => { load() }, [load, refreshKey])
 
   const handleCreate = async () => {
     setError('')
@@ -168,7 +188,7 @@ function UsersTab() {
       const body: any = { email: form.email, password: form.password, role: form.role }
       if (form.role === 'USER' && form.organizationId) body.organizationId = form.organizationId
       await api('/users', { method: 'POST', body })
-      setForm({ email: '', password: '', role: 'USER', organizationId: '' }); load()
+      setForm({ email: '', password: '', role: 'USER', organizationId: '' }); setDialogOpen(false); load()
     } catch (e: any) { setError(e.message) }
   }
   const handleDelete = async (id: string) => {
@@ -178,24 +198,51 @@ function UsersTab() {
 
   return (
     <Card>
-      <CardHeader><CardTitle>Users</CardTitle></CardHeader>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <CardTitle>Users</CardTitle>
+          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm">+ Create</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Create User</DialogTitle></DialogHeader>
+              <div className="space-y-4 py-2">
+                <div className="space-y-2">
+                  <Label>Email</Label>
+                  <Input placeholder="user@example.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Password</Label>
+                  <Input placeholder="Enter password" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Role</Label>
+                  <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v as any })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="USER">User</SelectItem><SelectItem value="ADMIN">Admin</SelectItem></SelectContent>
+                  </Select>
+                </div>
+                {form.role === 'USER' && (
+                  <div className="space-y-2">
+                    <Label>Organization</Label>
+                    <Select value={form.organizationId} onValueChange={(v) => setForm({ ...form, organizationId: v })}>
+                      <SelectTrigger><SelectValue placeholder="Select organization" /></SelectTrigger>
+                      <SelectContent>{orgs.map((o) => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </div>
+                )}
+              </div>
+              <DialogFooter>
+                <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
+                <Button onClick={handleCreate}>Create</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </CardHeader>
       <CardContent className="space-y-4">
         {error && <div className="text-sm text-destructive">{error}</div>}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-          <Input placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          <Input placeholder="Password" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-          <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v as any })}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent><SelectItem value="USER">User</SelectItem><SelectItem value="ADMIN">Admin</SelectItem></SelectContent>
-          </Select>
-          {form.role === 'USER' && (
-            <Select value={form.organizationId} onValueChange={(v) => setForm({ ...form, organizationId: v })}>
-              <SelectTrigger><SelectValue placeholder="Organization" /></SelectTrigger>
-              <SelectContent>{orgs.map((o) => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}</SelectContent>
-            </Select>
-          )}
-          <Button onClick={handleCreate}>Create</Button>
-        </div>
         <Table>
           <TableHeader><TableRow><TableHead>Email</TableHead><TableHead>Role</TableHead><TableHead>Organization</TableHead><TableHead className="w-24" /></TableRow></TableHeader>
           <TableBody>
@@ -216,11 +263,12 @@ function UsersTab() {
 }
 
 // ─── Meters ───
-function MetersTab() {
+function MetersTab({ refreshKey }: { refreshKey: number }) {
   const [meters, setMeters] = useState<Meter[]>([])
   const [orgs, setOrgs] = useState<Org[]>([])
   const [error, setError] = useState('')
   const [form, setForm] = useState({ name: '', organizationId: '' })
+  const [dialogOpen, setDialogOpen] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -228,13 +276,13 @@ function MetersTab() {
       setMeters(m); setOrgs(o)
     } catch (e: any) { setError(e.message) }
   }, [])
-  useEffect(() => { load() }, [load])
+  useEffect(() => { load() }, [load, refreshKey])
 
   const handleCreate = async () => {
     setError('')
     try {
       await api('/meters', { method: 'POST', body: { name: form.name, organizationId: form.organizationId } })
-      setForm({ name: '', organizationId: '' }); load()
+      setForm({ name: '', organizationId: '' }); setDialogOpen(false); load()
     } catch (e: any) { setError(e.message) }
   }
   const handleDelete = async (id: string) => {
@@ -244,17 +292,38 @@ function MetersTab() {
 
   return (
     <Card>
-      <CardHeader><CardTitle>Meters</CardTitle></CardHeader>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <CardTitle>Meters</CardTitle>
+          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm">+ Create</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Create Meter</DialogTitle></DialogHeader>
+              <div className="space-y-4 py-2">
+                <div className="space-y-2">
+                  <Label>Name</Label>
+                  <Input placeholder="Meter name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Organization</Label>
+                  <Select value={form.organizationId} onValueChange={(v) => setForm({ ...form, organizationId: v })}>
+                    <SelectTrigger><SelectValue placeholder="Select organization" /></SelectTrigger>
+                    <SelectContent>{orgs.map((o) => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <DialogFooter>
+                <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
+                <Button onClick={handleCreate}>Create</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </CardHeader>
       <CardContent className="space-y-4">
         {error && <div className="text-sm text-destructive">{error}</div>}
-        <div className="flex gap-2">
-          <Input placeholder="Meter name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <Select value={form.organizationId} onValueChange={(v) => setForm({ ...form, organizationId: v })}>
-            <SelectTrigger className="w-[200px]"><SelectValue placeholder="Organization" /></SelectTrigger>
-            <SelectContent>{orgs.map((o) => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}</SelectContent>
-          </Select>
-          <Button onClick={handleCreate}>Create</Button>
-        </div>
         <Table>
           <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Organization</TableHead><TableHead>Assigned Users</TableHead><TableHead className="w-24" /></TableRow></TableHeader>
           <TableBody>
@@ -279,12 +348,13 @@ function MetersTab() {
 }
 
 // ─── Meter Assignments (Bonus) ───
-function AssignmentsTab() {
+function AssignmentsTab({ refreshKey }: { refreshKey: number }) {
   const [assignments, setAssignments] = useState<Assignment[]>([])
   const [meters, setMeters] = useState<Meter[]>([])
   const [users, setUsers] = useState<User[]>([])
   const [error, setError] = useState('')
   const [form, setForm] = useState({ meterId: '', userId: '' })
+  const [dialogOpen, setDialogOpen] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -296,13 +366,13 @@ function AssignmentsTab() {
       setAssignments(a); setMeters(m); setUsers(u.filter((x) => x.role === 'USER'))
     } catch (e: any) { setError(e.message) }
   }, [])
-  useEffect(() => { load() }, [load])
+  useEffect(() => { load() }, [load, refreshKey])
 
   const handleAssign = async () => {
     setError('')
     try {
       await api('/meter-assignments', { method: 'POST', body: { meterId: form.meterId, userId: form.userId } })
-      setForm({ meterId: '', userId: '' }); load()
+      setForm({ meterId: '', userId: '' }); setDialogOpen(false); load()
     } catch (e: any) { setError(e.message) }
   }
   const handleRemove = async (meterId: string, userId: string) => {
@@ -312,21 +382,42 @@ function AssignmentsTab() {
 
   return (
     <Card>
-      <CardHeader><CardTitle>Meter Assignments <Badge variant="secondary">Bonus</Badge></CardTitle></CardHeader>
-      <CardContent className="space-y-4">
-        <p className="text-sm text-muted-foreground">Assign specific meters to users. When a user has assignments, they can only see those meters.</p>
-        {error && <div className="text-sm text-destructive">{error}</div>}
-        <div className="flex gap-2">
-          <Select value={form.meterId} onValueChange={(v) => setForm({ ...form, meterId: v })}>
-            <SelectTrigger className="w-[200px]"><SelectValue placeholder="Select meter" /></SelectTrigger>
-            <SelectContent>{meters.map((m) => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}</SelectContent>
-          </Select>
-          <Select value={form.userId} onValueChange={(v) => setForm({ ...form, userId: v })}>
-            <SelectTrigger className="w-[200px]"><SelectValue placeholder="Select user" /></SelectTrigger>
-            <SelectContent>{users.map((u) => <SelectItem key={u.id} value={u.id}>{u.email}</SelectItem>)}</SelectContent>
-          </Select>
-          <Button onClick={handleAssign}>Assign</Button>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <CardTitle>Meter Assignments <Badge variant="secondary">Bonus</Badge></CardTitle>
+          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm">+ Assign</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Assign Meter to User</DialogTitle></DialogHeader>
+              <p className="text-sm text-muted-foreground">When a user has assignments, they can only see those meters.</p>
+              <div className="space-y-4 py-2">
+                <div className="space-y-2">
+                  <Label>Meter</Label>
+                  <Select value={form.meterId} onValueChange={(v) => setForm({ ...form, meterId: v })}>
+                    <SelectTrigger><SelectValue placeholder="Select meter" /></SelectTrigger>
+                    <SelectContent>{meters.map((m) => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>User</Label>
+                  <Select value={form.userId} onValueChange={(v) => setForm({ ...form, userId: v })}>
+                    <SelectTrigger><SelectValue placeholder="Select user" /></SelectTrigger>
+                    <SelectContent>{users.map((u) => <SelectItem key={u.id} value={u.id}>{u.email}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <DialogFooter>
+                <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
+                <Button onClick={handleAssign}>Assign</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {error && <div className="text-sm text-destructive">{error}</div>}
         <Table>
           <TableHeader><TableRow><TableHead>Meter</TableHead><TableHead>User</TableHead><TableHead className="w-24" /></TableRow></TableHeader>
           <TableBody>

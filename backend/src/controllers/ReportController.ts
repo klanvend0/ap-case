@@ -1,5 +1,5 @@
-import { JsonController, Get, QueryParam, Authorized, CurrentUser, Res } from 'routing-controllers';
-import { Response } from 'express';
+import { JsonController, Get, Authorized, CurrentUser, Req, Res } from 'routing-controllers';
+import { Request, Response } from 'express';
 import prisma from '../prisma';
 import { JwtPayload } from '../types/jwt';
 import { Errors, AppException } from '../errors';
@@ -10,10 +10,12 @@ export class ReportController {
   @Authorized()
   async getReport(
     @CurrentUser() user: JwtPayload,
-    @QueryParam('meterIds') meterIdsParam: string | undefined,
+    @Req() req: Request,
     @Res() res: Response
   ) {
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const raw = req.query.meterIds;
+    const meterIdsParam = typeof raw === 'string' ? raw : undefined;
     const meterIds = meterIdsParam ? meterIdsParam.split(',').filter(Boolean) : undefined;
 
     let meterWhere: any = {};
