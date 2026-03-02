@@ -69,15 +69,18 @@ function DashboardPage() {
     queryFn: () => api<ReportData>(`/report${query}`),
   })
 
-  const availableMeters = report?.meters.map((m) => ({ id: m.meterId, name: m.meterName })) ?? []
+  // Always fetch unfiltered to populate the meter dropdown
+  const { data: allReport } = useQuery<ReportData>({
+    queryKey: ['report'],
+    queryFn: () => api<ReportData>('/report'),
+  })
+  const availableMeters = allReport?.meters.map((m) => ({ id: m.meterId, name: m.meterName })) ?? []
 
   const handleMeterFilter = (meterId: string) => {
     if (meterId === 'all') {
       setSelectedMeters([])
     } else {
-      setSelectedMeters((prev) =>
-        prev.includes(meterId) ? prev.filter((id) => id !== meterId) : [...prev, meterId]
-      )
+      setSelectedMeters([meterId])
     }
   }
 

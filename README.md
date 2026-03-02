@@ -21,6 +21,7 @@ chmod +x run.sh
 ```
 
 `run.sh` will:
+
 1. Auto-create `.env` files from `.env.example` for both backend and frontend (if they don't exist)
 2. Build and start all services via `docker compose up --build`
 3. Postgres initializes with the configured database
