@@ -1,7 +1,9 @@
 import 'reflect-metadata';
 import express from 'express';
 import cors from 'cors';
-import { useExpressServer } from 'routing-controllers';
+import { useExpressServer, getMetadataArgsStorage } from 'routing-controllers';
+import { routingControllersToSpec } from 'routing-controllers-openapi';
+import swaggerUi from 'swagger-ui-express';
 import { authorizationChecker } from './middlewares/authChecker';
 import { currentUserChecker } from './middlewares/currentUserChecker';
 import { AuthController } from './controllers/AuthController';
@@ -26,7 +28,7 @@ const meterReadingLimiter = rateLimit({
 });
 app.use('/meter-readings', meterReadingLimiter);
 
-useExpressServer(app, {
+const routingControllersOptions = {
   controllers: [
     AuthController,
     OrganizationController,
@@ -41,7 +43,27 @@ useExpressServer(app, {
   currentUserChecker,
   defaultErrorHandler: false,
   middlewares: [],
+};
+
+useExpressServer(app, routingControllersOptions);
+
+// Swagger / OpenAPI
+const spec = routingControllersToSpec(getMetadataArgsStorage(), routingControllersOptions, {
+  info: {
+    title: 'Energy Monitoring API',
+    version: '1.0.0',
+    description: 'RESTful API for the energy monitoring platform',
+  },
+  components: {
+    securitySchemes: {
+      bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+    },
+  },
+  security: [{ bearerAuth: [] }],
 });
+
+app.use('/docs', swaggerUi.serve, swaggerUi.setup(spec));
+app.get('/docs.json', (_req, res) => res.json(spec));
 
 import { AppException } from './errors';
 

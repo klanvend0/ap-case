@@ -8,6 +8,7 @@ A simplified energy monitoring backend and dashboard for enterprise customers. O
 - **Frontend**: TanStack React Start + shadcn/ui + Tailwind CSS
 - **Validation**: Zod schemas on all endpoints
 - **Auth**: JWT-based with role-based access (ADMIN / USER)
+- **API Docs**: Swagger UI auto-generated from controllers
 - **Infra**: Docker Compose (Postgres + Backend + Frontend)
 
 ## Quick Start
@@ -21,8 +22,15 @@ chmod +x run.sh
 
 This starts Postgres, the backend (with auto-migration & seed), and the frontend.
 
-- **Frontend**: http://localhost:3000
-- **Default admin**: `admin@example.com` / `admin123`
+| Service | URL |
+|---------|-----|
+| Frontend | http://localhost:3000 |
+| Swagger UI | http://localhost:4000/docs |
+| OpenAPI JSON | http://localhost:4000/docs.json |
+
+**Default admin**: `admin@example.com` / `admin123`
+
+> Tip: After logging in, click **Admin Panel** → **🌱 Seed Test Data** to populate sample organizations, users, meters, and 24h of readings.
 
 ### Local Development
 
@@ -41,7 +49,17 @@ npm install
 npm run dev
 ```
 
+## Frontend Pages
+
+| Path | Access | Description |
+|------|--------|-------------|
+| `/login` | Public | Login page |
+| `/dashboard` | Authenticated | Consumption report with org summary cards, meter filter, readings table |
+| `/admin` | Admin only | Full CRUD for organizations, users, meters, and meter assignments |
+
 ## API Documentation
+
+Interactive Swagger UI is available at **http://localhost:4000/docs**.
 
 All endpoints return JSON. Auth endpoints require `Authorization: Bearer <token>` header.
 
@@ -57,28 +75,25 @@ All endpoints return JSON. Auth endpoints require `Authorization: Bearer <token>
 
 | Method | Path | Description |
 |--------|------|-------------|
+| GET | `/organizations` | List all organizations |
 | POST | `/organizations` | Create organization |
 | DELETE | `/organizations/:id` | Delete organization |
-
-**Body (POST)**: `{ "name": "string" }`
 
 ### Users (Admin only)
 
 | Method | Path | Description |
 |--------|------|-------------|
+| GET | `/users` | List all users |
 | POST | `/users` | Create user |
 | DELETE | `/users/:id` | Delete user |
 
-**Body (POST)**: `{ "email": "string", "password": "string", "role": "ADMIN|USER", "organizationId?": "uuid" }`
+### Meters
 
-### Meters (Admin only)
-
-| Method | Path | Description |
-|--------|------|-------------|
-| POST | `/meters` | Create meter |
-| DELETE | `/meters/:id` | Delete meter |
-
-**Body (POST)**: `{ "name": "string", "organizationId": "uuid" }`
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/meters` | Authenticated | List meters (scoped by role) |
+| POST | `/meters` | Admin | Create meter |
+| DELETE | `/meters/:id` | Admin | Delete meter |
 
 ### Meter Readings (Authenticated)
 
@@ -106,12 +121,17 @@ All endpoints return JSON. Auth endpoints require `Authorization: Bearer <token>
 
 | Method | Path | Description |
 |--------|------|-------------|
+| GET | `/meter-assignments` | List all assignments |
 | POST | `/meter-assignments` | Assign meter to user |
 | DELETE | `/meter-assignments/:meterId/:userId` | Remove assignment |
 
-**Body (POST)**: `{ "meterId": "uuid", "userId": "uuid" }`
-
 When a user has meter assignments, they can only see/interact with those specific meters.
+
+### Test Data (Admin only)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/seed-test-data` | Seed sample orgs, users, meters, and 24h of readings |
 
 ## Error Handling
 
@@ -128,9 +148,11 @@ Error codes are defined in `backend/src/errors.ts`.
 
 ## Bonus Features Implemented
 
-- **Rate limiting** on `/meter-readings` (100 req/min)
-- **Meter-level access control**: Admins can assign specific meters to users via `/meter-assignments`
-- **Unit tests**: `cd backend && npm test`
+- ✅ **Rate limiting** on `/meter-readings` (100 req/min)
+- ✅ **Meter-level access control**: Admins assign specific meters to users via `/meter-assignments`; users with assignments only see those meters
+- ✅ **Unit tests**: `cd backend && npm test` (10 tests)
+- ✅ **Swagger / OpenAPI**: Auto-generated at `/docs`
+- ✅ **Admin Panel UI**: Full CRUD for all resources + seed test data button
 
 ## Assumptions & Trade-offs
 
@@ -140,20 +162,21 @@ Error codes are defined in `backend/src/errors.ts`.
 - Cascade deletes: deleting an org removes its users, meters, and readings
 - The frontend is a simple SPA dashboard — no fancy design, focused on structure and clarity
 - `vite preview` is used to serve the frontend in Docker (suitable for demo; use a proper server in production)
+- Zod schemas validate all request bodies; structured error codes for every failure case
 
 ## Project Structure
 
 ```
 ├── backend/
 │   ├── src/
-│   │   ├── controllers/     # REST endpoints
+│   │   ├── controllers/     # REST endpoints (7 controllers)
 │   │   ├── middlewares/      # Auth checkers
 │   │   ├── types/            # TypeScript interfaces
 │   │   ├── __tests__/        # Unit tests
 │   │   ├── errors.ts         # Error codes & AppException
 │   │   ├── schemas.ts        # Zod validation schemas
 │   │   ├── prisma.ts         # Prisma client singleton
-│   │   └── index.ts          # Express bootstrap
+│   │   └── index.ts          # Express bootstrap + Swagger
 │   ├── prisma/
 │   │   ├── schema.prisma     # Data model
 │   │   ├── migrations/       # SQL migrations
@@ -161,7 +184,7 @@ Error codes are defined in `backend/src/errors.ts`.
 │   └── Dockerfile
 ├── frontend/
 │   ├── src/
-│   │   ├── routes/           # TanStack file-based routes
+│   │   ├── routes/           # TanStack file-based routes (login, dashboard, admin)
 │   │   ├── components/ui/    # shadcn components
 │   │   └── utils/            # API client & auth helpers
 │   └── Dockerfile
